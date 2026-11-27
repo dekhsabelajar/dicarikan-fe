@@ -1,60 +1,56 @@
 import { useMemo, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faArrowDownWideShort, faCircleInfo } from '@fortawesome/free-solid-svg-icons';
 import {
-  faArrowDownWideShort,
-  faCircleInfo,
-  faTriangleExclamation
-} from '@fortawesome/free-solid-svg-icons';
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis
+} from 'recharts';
 import type { DistrictWhitespaceRow } from '../types/api';
-
-const PAGE_SIZE = 10;
 
 interface WhitespaceTableProps {
   rows: DistrictWhitespaceRow[];
   note: string | null;
 }
 
+function getScoreColor(category: DistrictWhitespaceRow['category']): string {
+  if (category === 'Peluang Tinggi (Whitespace)') return '#059669';
+  if (category === 'Potensial') return '#d97706';
+  return '#64748b';
+}
+
 export function WhitespaceTable({ rows, note }: WhitespaceTableProps) {
   const [sortAsc, setSortAsc] = useState(false);
-  const [page, setPage] = useState(1);
 
-  const sorted = useMemo(() => {
-    return [...rows].sort((a, b) =>
-      sortAsc ? a.whitespaceScore - b.whitespaceScore : b.whitespaceScore - a.whitespaceScore
-    );
+  const chartData = useMemo(() => {
+    return [...rows]
+      .sort((a, b) =>
+        sortAsc ? a.whitespaceScore - b.whitespaceScore : b.whitespaceScore - a.whitespaceScore
+      )
+      .slice(0, 12);
   }, [rows, sortAsc]);
 
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const paginated = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-
-  const badgeClass = (category: DistrictWhitespaceRow['category']) => {
-    if (category === 'Peluang Tinggi (Whitespace)') {
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    }
-    if (category === 'Potensial') {
-      return 'bg-amber-50 text-amber-700 border-amber-200';
-    }
-    return 'bg-slate-100 text-slate-700 border-slate-200';
-  };
+  const chartHeight = Math.max(240, chartData.length * 38);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
         <div>
           <h3 className="text-sm font-semibold text-slate-900">
-            Indeks Whitespace per Kecamatan
+            Visualisasi Indeks Whitespace per Kecamatan
           </h3>
           <p className="text-xs text-slate-500">
-            Menilai peluang pasar berdasarkan permintaan ulasan, kepadatan kompetitor, dan celah digital.
+            Skor peluang pasar berdasarkan permintaan ulasan, kepadatan kompetitor, dan celah digital.
           </p>
         </div>
         <button
           type="button"
-          onClick={() => {
-            setSortAsc((prev) => !prev);
-            setPage(1);
-          }}
+          onClick={() => setSortAsc((prev) => !prev)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
         >
           <FontAwesomeIcon icon={faArrowDownWideShort} />
@@ -69,117 +65,73 @@ export function WhitespaceTable({ rows, note }: WhitespaceTableProps) {
         </div>
       )}
 
-      {paginated.length === 0 ? (
+      {chartData.length === 0 ? (
         <div className="p-6 text-center text-sm text-slate-500">
           Belum ada data kecamatan untuk dianalisis.
         </div>
       ) : (
-        <>
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="px-4 py-3">Kecamatan</th>
-                  <th className="px-4 py-3 text-right">Jumlah Bisnis</th>
-                  <th className="px-4 py-3 text-right">Rata-rata Ulasan</th>
-                  <th className="px-4 py-3 text-right">% Tanpa Website</th>
-                  <th className="px-4 py-3 text-right">Skor</th>
-                  <th className="px-4 py-3">Kategori</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {paginated.map((row) => (
-                  <tr key={row.district} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-medium text-slate-900">
-                      <div className="flex items-center gap-2">
-                        <span>{row.district}</span>
-                        {row.limitedData && (
-                          <span
-                            title="Kurang dari 3 bisnis di kecamatan ini"
-                            className="inline-flex items-center gap-1 rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 border border-amber-200"
-                          >
-                            <FontAwesomeIcon icon={faTriangleExclamation} />
-                            <span>Data Terbatas</span>
-                          </span>
+        <div className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm bg-emerald-600 inline-block" />
+              <span>Peluang Tinggi (&ge; 60)</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm bg-amber-600 inline-block" />
+              <span>Potensial (42 - 59)</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm bg-slate-500 inline-block" />
+              <span>Kompetitif / Padat (&lt; 42)</span>
+            </span>
+          </div>
+
+          <div style={{ height: chartHeight }} className="w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={chartData}
+                layout="vertical"
+                margin={{ top: 4, right: 24, left: 16, bottom: 4 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11 }} />
+                <YAxis
+                  type="category"
+                  dataKey="district"
+                  width={130}
+                  tick={{ fontSize: 11 }}
+                />
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const d = payload[0].payload as DistrictWhitespaceRow;
+                    return (
+                      <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-lg space-y-1">
+                        <p className="font-semibold text-slate-900">{d.district}</p>
+                        <p className="text-slate-700">
+                          Skor Whitespace: <strong>{d.whitespaceScore}</strong> ({d.category})
+                        </p>
+                        <p className="text-slate-600">Jumlah Bisnis: {d.businessCount}</p>
+                        <p className="text-slate-600">Rata-rata Ulasan: {d.avgReviews}</p>
+                        <p className="text-slate-600">Tanpa Website: {d.pctWithoutWebsite}%</p>
+                        {d.limitedData && (
+                          <p className="text-amber-700 font-medium">
+                            Data Terbatas (kurang dari 3 bisnis)
+                          </p>
                         )}
                       </div>
-                    </td>
-                    <td className="px-4 py-3 text-right">{row.businessCount}</td>
-                    <td className="px-4 py-3 text-right">{row.avgReviews}</td>
-                    <td className="px-4 py-3 text-right">{row.pctWithoutWebsite}%</td>
-                    <td className="px-4 py-3 text-right font-semibold text-slate-900">
-                      {row.whitespaceScore}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium ${badgeClass(
-                          row.category
-                        )}`}
-                      >
-                        {row.category}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    );
+                  }}
+                />
+                <Bar dataKey="whitespaceScore" radius={[0, 6, 6, 0]}>
+                  {chartData.map((entry) => (
+                    <Cell key={entry.district} fill={getScoreColor(entry.category)} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-
-          <div className="md:hidden divide-y divide-slate-100">
-            {paginated.map((row) => (
-              <div key={row.district} className="p-4 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-900">{row.district}</span>
-                  <span className="text-sm font-bold text-slate-900">Skor {row.whitespaceScore}</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium ${badgeClass(
-                      row.category
-                    )}`}
-                  >
-                    {row.category}
-                  </span>
-                  {row.limitedData && (
-                    <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 border border-amber-200">
-                      <FontAwesomeIcon icon={faTriangleExclamation} />
-                      <span>Data Terbatas</span>
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-xs text-slate-600 pt-1">
-                  <div>Bisnis: {row.businessCount}</div>
-                  <div>Ulasan: {row.avgReviews}</div>
-                  <div>No Web: {row.pctWithoutWebsite}%</div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {totalPages > 1 && (
-            <div className="border-t border-slate-200 px-4 py-3 flex items-center justify-between text-xs">
-              <button
-                type="button"
-                disabled={currentPage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 disabled:opacity-50"
-              >
-                Sebelumnya
-              </button>
-              <span className="text-slate-600">
-                Halaman {currentPage} dari {totalPages} ({sorted.length} kecamatan)
-              </span>
-              <button
-                type="button"
-                disabled={currentPage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 disabled:opacity-50"
-              >
-                Berikutnya
-              </button>
-            </div>
-          )}
-        </>
+        </div>
       )}
     </div>
   );

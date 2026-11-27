@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faChartColumn,
@@ -12,6 +11,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   ResponsiveContainer,
   Tooltip,
@@ -19,8 +19,6 @@ import {
   YAxis
 } from 'recharts';
 import type { BatchAnalyticsResponse } from '../types/api';
-
-const PAGE_SIZE = 10;
 
 interface MarketIntelligenceSectionProps {
   batchId: string;
@@ -31,19 +29,14 @@ export function MarketIntelligenceSection({
   batchId,
   analytics
 }: MarketIntelligenceSectionProps) {
-  const [compPage, setCompPage] = useState(1);
+  const navigate = useNavigate();
   const mi = analytics.market_intelligence;
   if (!mi) return null;
 
   const topDistricts = mi.penetration_by_district.slice(0, 10);
   const topCategories = mi.category_breakdown.slice(0, 8);
-  const competitors = mi.top_competitors;
-  const totalCompPages = Math.max(1, Math.ceil(competitors.length / PAGE_SIZE));
-  const currentCompPage = Math.min(compPage, totalCompPages);
-  const paginatedCompetitors = competitors.slice(
-    (currentCompPage - 1) * PAGE_SIZE,
-    currentCompPage * PAGE_SIZE
-  );
+  const topCompetitorsChart = mi.top_competitors.slice(0, 10);
+  const competitorChartHeight = Math.max(240, topCompetitorsChart.length * 38);
 
   return (
     <section className="space-y-6">
@@ -158,117 +151,88 @@ export function MarketIntelligenceSection({
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">
-              Analisis Kompetitor Terkuat (Berdasarkan Ulasan)
+              Visualisasi Top 10 Kompetitor Terkuat (Berdasarkan Jumlah Ulasan)
             </h3>
             <p className="text-xs text-slate-500">
-              Daftar pemain utama di pasar untuk benchmarking kekuatan merek dan kehadiran digital.
+              Klik batang grafik untuk membuka detail CRM kompetitor tersebut.
             </p>
           </div>
-          <span className="text-xs text-slate-500">{competitors.length} kompetitor</span>
+          <div className="flex items-center gap-4 text-xs text-slate-600">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm bg-blue-600 inline-block" />
+              <span>Ada Website</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm bg-emerald-600 inline-block" />
+              <span>Tanpa Website</span>
+            </span>
+          </div>
         </div>
 
-        {paginatedCompetitors.length === 0 ? (
+        {topCompetitorsChart.length === 0 ? (
           <div className="p-6 text-center text-sm text-slate-500">
             Belum ada data kompetitor.
           </div>
         ) : (
-          <>
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
-                  <tr>
-                    <th className="px-4 py-3">Nama Kompetitor</th>
-                    <th className="px-4 py-3">Kategori</th>
-                    <th className="px-4 py-3">Kecamatan</th>
-                    <th className="px-4 py-3">Skala Usaha</th>
-                    <th className="px-4 py-3 text-right">Rating</th>
-                    <th className="px-4 py-3 text-right">Ulasan</th>
-                    <th className="px-4 py-3">Website</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {paginatedCompetitors.map((c) => (
-                    <tr key={c.lead_id} className="hover:bg-slate-50">
-                      <td className="px-4 py-3 font-medium text-slate-900">
-                        <Link
-                          to={`/batches/${batchId}/leads/${c.lead_id}`}
-                          className="hover:text-emerald-700 hover:underline"
-                        >
-                          {c.name}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-600">{c.category}</td>
-                      <td className="px-4 py-3 text-xs text-slate-600">{c.district}</td>
-                      <td className="px-4 py-3 text-xs">{c.business_scale}</td>
-                      <td className="px-4 py-3 text-right text-xs">{c.rating.toFixed(1)}</td>
-                      <td className="px-4 py-3 text-right text-xs font-semibold">
-                        {c.reviews_count.toLocaleString('id-ID')}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        {c.has_custom_website ? (
-                          <span className="rounded-full bg-blue-50 text-blue-700 px-2 py-0.5 font-medium">
-                            Ada Website
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 font-medium">
-                            Tanpa Website
-                          </span>
-                        )}
-                      </td>
-                    </tr>
+          <div style={{ height: competitorChartHeight }} className="w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={topCompetitorsChart}
+                layout="vertical"
+                margin={{ top: 4, right: 24, left: 16, bottom: 4 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <XAxis type="number" tick={{ fontSize: 11 }} />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={170}
+                  tick={{ fontSize: 11 }}
+                />
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const c = payload[0].payload as (typeof topCompetitorsChart)[number];
+                    return (
+                      <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-lg space-y-1">
+                        <p className="font-semibold text-slate-900">{c.name}</p>
+                        <p className="text-slate-600">
+                          {c.category} - {c.district}
+                        </p>
+                        <p className="text-slate-700">
+                          Rating {c.rating.toFixed(1)} ({c.reviews_count.toLocaleString('id-ID')} ulasan)
+                        </p>
+                        <p className="text-slate-600">Skala: {c.business_scale}</p>
+                        <p className={c.has_custom_website ? 'text-blue-700' : 'text-emerald-700'}>
+                          {c.has_custom_website ? 'Sudah memiliki website' : 'Belum memiliki website'}
+                        </p>
+                      </div>
+                    );
+                  }}
+                />
+                <Bar
+                  dataKey="reviews_count"
+                  radius={[0, 6, 6, 0]}
+                  className="cursor-pointer"
+                  onClick={(entry) => {
+                    const leadId = (entry as unknown as { lead_id?: string })?.lead_id;
+                    if (leadId) navigate(`/batches/${batchId}/leads/${leadId}`);
+                  }}
+                >
+                  {topCompetitorsChart.map((entry) => (
+                    <Cell
+                      key={entry.lead_id}
+                      fill={entry.has_custom_website ? '#2563eb' : '#16a34a'}
+                    />
                   ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="md:hidden divide-y divide-slate-100">
-              {paginatedCompetitors.map((c) => (
-                <Link
-                  key={c.lead_id}
-                  to={`/batches/${batchId}/leads/${c.lead_id}`}
-                  className="block p-4 space-y-1 hover:bg-slate-50"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-900 text-sm">{c.name}</span>
-                    <span className="text-xs font-semibold text-slate-700">
-                      {c.reviews_count} ulasan
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    {c.category} - {c.district} (Rating {c.rating.toFixed(1)})
-                  </p>
-                </Link>
-              ))}
-            </div>
-
-            {totalCompPages > 1 && (
-              <div className="border-t border-slate-200 px-4 py-3 flex items-center justify-between text-xs">
-                <button
-                  type="button"
-                  disabled={currentCompPage <= 1}
-                  onClick={() => setCompPage((p) => Math.max(1, p - 1))}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 disabled:opacity-50"
-                >
-                  Sebelumnya
-                </button>
-                <span className="text-slate-600">
-                  Halaman {currentCompPage} dari {totalCompPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={currentCompPage >= totalCompPages}
-                  onClick={() => setCompPage((p) => Math.min(totalCompPages, p + 1))}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 disabled:opacity-50"
-                >
-                  Berikutnya
-                </button>
-              </div>
-            )}
-          </>
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         )}
       </div>
     </section>

@@ -22,33 +22,85 @@ interface ViewState {
   bearing: number;
 }
 
-function computeFitViewState(points: MapPoint[], pitch: number): ViewState {
+/**
+ * Find the geographic cell (~1.1 km grid) where businesses are most concentrated
+ * and center the map on that cluster's centroid.
+ */
+function computeConcentratedViewState(points: MapPoint[], pitch: number): ViewState {
   if (points.length === 0) {
     return { longitude: 106.827, latitude: -6.175, zoom: 11, pitch, bearing: 0 };
   }
+
+  if (points.length === 1) {
+    return {
+      longitude: points[0].longitude,
+      latitude: points[0].latitude,
+      zoom: 14.5,
+      pitch,
+      bearing: 0
+    };
+  }
+
+  // Group into ~0.01 deg (~1.1 km) cells to find peak concentration
+  const cells = new Map<
+    string,
+    { count: number; reviewsSum: number; latSum: number; lngSum: number }
+  >();
+
+  for (const p of points) {
+    const keyLat = Math.round(p.latitude * 100);
+    const keyLng = Math.round(p.longitude * 100);
+    const key = `${keyLat}:${keyLng}`;
+    const cell = cells.get(key) ?? { count: 0, reviewsSum: 0, latSum: 0, lngSum: 0 };
+    cell.count += 1;
+    cell.reviewsSum += p.reviews_count || 0;
+    cell.latSum += p.latitude;
+    cell.lngSum += p.longitude;
+    cells.set(key, cell);
+  }
+
+  let peakCell = { count: -1, reviewsSum: -1, latSum: 0, lngSum: 0 };
+  for (const cell of cells.values()) {
+    if (
+      cell.count > peakCell.count ||
+      (cell.count === peakCell.count && cell.reviewsSum > peakCell.reviewsSum)
+    ) {
+      peakCell = cell;
+    }
+  }
+
+  const peakLat = peakCell.latSum / peakCell.count;
+  const peakLng = peakCell.lngSum / peakCell.count;
+
+  // Refine centroid using points within ~3.5 km (0.035 deg) of the peak cell
+  const clusterPoints = points.filter(
+    (p) =>
+      Math.abs(p.latitude - peakLat) <= 0.035 &&
+      Math.abs(p.longitude - peakLng) <= 0.035
+  );
+
+  const activeCluster = clusterPoints.length > 0 ? clusterPoints : points;
+  const centerLat =
+    activeCluster.reduce((sum, p) => sum + p.latitude, 0) / activeCluster.length;
+  const centerLng =
+    activeCluster.reduce((sum, p) => sum + p.longitude, 0) / activeCluster.length;
 
   let minLat = Infinity;
   let maxLat = -Infinity;
   let minLng = Infinity;
   let maxLng = -Infinity;
-
-  for (const p of points) {
+  for (const p of activeCluster) {
     if (p.latitude < minLat) minLat = p.latitude;
     if (p.latitude > maxLat) maxLat = p.latitude;
     if (p.longitude < minLng) minLng = p.longitude;
     if (p.longitude > maxLng) maxLng = p.longitude;
   }
 
-  const centerLat = (minLat + maxLat) / 2;
-  const centerLng = (minLng + maxLng) / 2;
-  const maxSpan = Math.max(maxLat - minLat, maxLng - minLng, 0.005);
-
-  let zoom = 12;
-  if (maxSpan > 0.5) zoom = 9.5;
-  else if (maxSpan > 0.25) zoom = 10.5;
-  else if (maxSpan > 0.12) zoom = 11.5;
-  else if (maxSpan > 0.05) zoom = 12.5;
-  else if (maxSpan > 0.02) zoom = 13.5;
+  const span = Math.max(maxLat - minLat, maxLng - minLng, 0.005);
+  let zoom = 13.5;
+  if (span > 0.08) zoom = 12.2;
+  else if (span > 0.04) zoom = 13.0;
+  else if (span > 0.02) zoom = 13.8;
   else zoom = 14.5;
 
   return {
@@ -63,7 +115,7 @@ function computeFitViewState(points: MapPoint[], pitch: number): ViewState {
 export function BatchMap({ points, onSelectLead }: BatchMapProps) {
   const [mode, setMode] = useState<'scatter' | 'hex'>('scatter');
   const [viewState, setViewState] = useState<ViewState>(() =>
-    computeFitViewState(points, 0)
+    computeConcentratedViewState(points, 0)
   );
   const [hasAutoFitted, setHasAutoFitted] = useState(false);
   const [hoverInfo, setHoverInfo] = useState<{
@@ -72,7 +124,6 @@ export function BatchMap({ points, onSelectLead }: BatchMapProps) {
     point: MapPoint;
   } | null>(null);
 
-  // Auto-fit map to searched region as soon as points arrive or change significantly
   const boundsKey = useMemo(() => {
     if (points.length === 0) return 'empty';
     const first = points[0];
@@ -82,8 +133,8 @@ export function BatchMap({ points, onSelectLead }: BatchMapProps) {
 
   useEffect(() => {
     if (points.length === 0) return;
-    if (!hasAutoFitted || points.length <= 20) {
-      setViewState(computeFitViewState(points, mode === 'hex' ? 42 : 0));
+    if (!hasAutoFitted || points.length <= 30) {
+      setViewState(computeConcentratedViewState(points, mode === 'hex' ? 42 : 0));
       setHasAutoFitted(true);
     }
   }, [boundsKey, mode]);
