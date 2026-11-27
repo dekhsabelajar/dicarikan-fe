@@ -32,6 +32,7 @@ export function DashboardPage() {
   const queryClient = useQueryClient();
   const [keywordsInput, setKeywordsInput] = useState('');
   const [locationInput, setLocationInput] = useState('');
+  const [fastMode, setFastMode] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
@@ -68,7 +69,8 @@ export function DashboardPage() {
         method: 'POST',
         body: JSON.stringify({
           keywords,
-          location: locationInput.trim()
+          location: locationInput.trim(),
+          include_details: !fastMode
         })
       });
 
@@ -174,6 +176,20 @@ export function DashboardPage() {
                 </>
               )}
             </button>
+          </div>
+
+          <div className="md:col-span-12">
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={fastMode}
+                onChange={(e) => setFastMode(e.target.checked)}
+                className="rounded border-slate-300 text-emerald-600"
+              />
+              <span>
+                Mode Cepat (tanpa mengambil No. Telepon & Website — proses scraping jauh lebih cepat)
+              </span>
+            </label>
           </div>
         </form>
       </section>
