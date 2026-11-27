@@ -60,15 +60,22 @@ function computeConcentratedViewState(
   pitch: number,
   locationHint?: string
 ): ViewState {
-  if (points.length === 0) {
+  const isJakartaSearch = Boolean(locationHint && locationHint.toLowerCase().includes('jakarta'));
+  const validPoints = isJakartaSearch
+    ? points
+    : points.filter((p) => !(p.latitude === -6.2 && p.longitude === 106.816666));
+
+  const targetPoints = validPoints.length > 0 ? validPoints : [];
+
+  if (targetPoints.length === 0) {
     const fb = getFallbackCenter(locationHint);
     return { longitude: fb.lng, latitude: fb.lat, zoom: fb.zoom, pitch, bearing: 0 };
   }
 
-  if (points.length === 1) {
+  if (targetPoints.length === 1) {
     return {
-      longitude: points[0].longitude,
-      latitude: points[0].latitude,
+      longitude: targetPoints[0].longitude,
+      latitude: targetPoints[0].latitude,
       zoom: 14.5,
       pitch,
       bearing: 0
@@ -80,7 +87,7 @@ function computeConcentratedViewState(
     { count: number; reviewsSum: number; latSum: number; lngSum: number }
   >();
 
-  for (const p of points) {
+  for (const p of targetPoints) {
     const keyLat = Math.round(p.latitude * 100);
     const keyLng = Math.round(p.longitude * 100);
     const key = `${keyLat}:${keyLng}`;
@@ -105,13 +112,13 @@ function computeConcentratedViewState(
   const peakLat = peakCell.latSum / peakCell.count;
   const peakLng = peakCell.lngSum / peakCell.count;
 
-  const clusterPoints = points.filter(
+  const clusterPoints = targetPoints.filter(
     (p) =>
       Math.abs(p.latitude - peakLat) <= 0.035 &&
       Math.abs(p.longitude - peakLng) <= 0.035
   );
 
-  const activeCluster = clusterPoints.length > 0 ? clusterPoints : points;
+  const activeCluster = clusterPoints.length > 0 ? clusterPoints : targetPoints;
   const centerLat =
     activeCluster.reduce((sum, p) => sum + p.latitude, 0) / activeCluster.length;
   const centerLng =
