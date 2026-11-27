@@ -69,10 +69,13 @@ export function Layout({ user, onLoggedOut }: LayoutProps) {
           </div>
 
           <div className="hidden md:flex items-center gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
+            <Link
+              to="/profile"
+              className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200"
+            >
               <FontAwesomeIcon icon={faUser} className="text-slate-500" />
               <span>{user.name}</span>
-            </span>
+            </Link>
             <button
               type="button"
               onClick={handleLogout}
@@ -117,7 +120,14 @@ export function Layout({ user, onLoggedOut }: LayoutProps) {
               <span>Dokumentasi API</span>
             </a>
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-              <span className="text-xs text-slate-600">{user.email}</span>
+              <Link
+                to="/profile"
+                onClick={() => setMenuOpen(false)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-emerald-700"
+              >
+                <FontAwesomeIcon icon={faUser} />
+                <span>{user.name}</span>
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}

@@ -33,13 +33,13 @@ export function BusinessScaleSection({ batchId, data }: BusinessScaleSectionProp
   const paginated = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="rounded-xl border border-slate-200 bg-white p-3.5">
         <h3 className="text-sm font-semibold text-slate-900">Analisis Skala Usaha</h3>
-        <p className="text-xs text-slate-500 mb-4">
+        <p className="text-xs text-slate-500 mb-3">
           Perbandingan UMKM Tunggal dengan Jaringan / Multi-Cabang pada batch ini.
         </p>
-        <div className="h-60 w-full">
+        <div className="h-44 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />

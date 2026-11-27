@@ -236,6 +236,7 @@ export function SessionExplorerPage() {
 
       <BatchMap
         points={mapQuery.data ?? []}
+        locationHint={session?.location}
         onSelectLead={(leadId) => {
           const matched = businessesQuery.data?.items.find((i) => i.lead.id === leadId);
           const targetBatchId = matched?.batch_id ?? session?.batches[0]?.id ?? '';

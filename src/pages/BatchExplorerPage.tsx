@@ -353,6 +353,7 @@ export function BatchExplorerPage() {
 
       <BatchMap
         points={mapQuery.data ?? []}
+        locationHint={batch?.location}
         onSelectLead={(leadId) => navigate(`/batches/${batchId}/leads/${leadId}`)}
       />
 

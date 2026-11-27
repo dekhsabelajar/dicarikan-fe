@@ -6,6 +6,7 @@ import { AuthPage } from './pages/AuthPage';
 import { BatchExplorerPage } from './pages/BatchExplorerPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LeadDetailPage } from './pages/LeadDetailPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { SessionExplorerPage } from './pages/SessionExplorerPage';
 import { TemplatesPage } from './pages/TemplatesPage';
 import type { User } from './types/api';
@@ -87,6 +88,7 @@ function AppRoutes() {
           <Route path="/batches/:batchId" element={<BatchExplorerPage />} />
           <Route path="/batches/:batchId/leads/:leadId" element={<LeadDetailPage user={user} />} />
           <Route path="/settings/templates" element={<TemplatesPage user={user} />} />
+          <Route path="/profile" element={<ProfilePage user={user} />} />
         </Route>
       ) : (
         <Route path="*" element={<Navigate to="/login" replace />} />

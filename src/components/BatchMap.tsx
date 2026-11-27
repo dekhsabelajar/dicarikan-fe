@@ -9,8 +9,41 @@ import type { MapPoint } from '../types/api';
 
 const CARTO_ROAD_STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 
+const REGION_CENTERS: Array<{ keywords: string[]; lat: number; lng: number; zoom: number }> = [
+  { keywords: ['jogja', 'yogyakarta', 'sleman', 'bantul', 'kulon progo', 'gunungkidul'], lat: -7.7956, lng: 110.3695, zoom: 11.5 },
+  { keywords: ['bandung', 'cimahi'], lat: -6.9175, lng: 107.6191, zoom: 11.5 },
+  { keywords: ['surabaya', 'sidoarjo', 'gresik'], lat: -7.2575, lng: 112.7521, zoom: 11.5 },
+  { keywords: ['semarang'], lat: -6.9667, lng: 110.4167, zoom: 11.5 },
+  { keywords: ['solo', 'surakarta'], lat: -7.5755, lng: 110.8243, zoom: 12 },
+  { keywords: ['malang', 'batu'], lat: -7.9666, lng: 112.6326, zoom: 11.5 },
+  { keywords: ['medan'], lat: 3.5952, lng: 98.6722, zoom: 11.5 },
+  { keywords: ['makassar'], lat: -5.1477, lng: 119.4327, zoom: 11.5 },
+  { keywords: ['denpasar', 'badung', 'bali', 'ubud', 'kuta'], lat: -8.6705, lng: 115.2126, zoom: 11.5 },
+  { keywords: ['palembang'], lat: -2.9761, lng: 104.7754, zoom: 11.5 },
+  { keywords: ['balikpapan'], lat: -1.2379, lng: 116.8529, zoom: 11.5 },
+  { keywords: ['samarinda'], lat: -0.5022, lng: 117.1536, zoom: 11.5 },
+  { keywords: ['bogor'], lat: -6.5971, lng: 106.806, zoom: 11.5 },
+  { keywords: ['bekasi'], lat: -6.2383, lng: 106.9756, zoom: 11.5 },
+  { keywords: ['tangerang'], lat: -6.1783, lng: 106.6319, zoom: 11.5 },
+  { keywords: ['depok'], lat: -6.4025, lng: 106.7942, zoom: 12 },
+  { keywords: ['jakarta'], lat: -6.2088, lng: 106.8456, zoom: 11.5 }
+];
+
+function getFallbackCenter(locationHint?: string): { lat: number; lng: number; zoom: number } {
+  if (locationHint) {
+    const lower = locationHint.toLowerCase();
+    for (const region of REGION_CENTERS) {
+      if (region.keywords.some((k) => lower.includes(k))) {
+        return { lat: region.lat, lng: region.lng, zoom: region.zoom };
+      }
+    }
+  }
+  return { lat: -2.5, lng: 118.0, zoom: 4.5 };
+}
+
 interface BatchMapProps {
   points: MapPoint[];
+  locationHint?: string;
   onSelectLead?: (leadId: string) => void;
 }
 
@@ -22,13 +55,14 @@ interface ViewState {
   bearing: number;
 }
 
-/**
- * Find the geographic cell (~1.1 km grid) where businesses are most concentrated
- * and center the map on that cluster's centroid.
- */
-function computeConcentratedViewState(points: MapPoint[], pitch: number): ViewState {
+function computeConcentratedViewState(
+  points: MapPoint[],
+  pitch: number,
+  locationHint?: string
+): ViewState {
   if (points.length === 0) {
-    return { longitude: 106.827, latitude: -6.175, zoom: 11, pitch, bearing: 0 };
+    const fb = getFallbackCenter(locationHint);
+    return { longitude: fb.lng, latitude: fb.lat, zoom: fb.zoom, pitch, bearing: 0 };
   }
 
   if (points.length === 1) {
@@ -41,7 +75,6 @@ function computeConcentratedViewState(points: MapPoint[], pitch: number): ViewSt
     };
   }
 
-  // Group into ~0.01 deg (~1.1 km) cells to find peak concentration
   const cells = new Map<
     string,
     { count: number; reviewsSum: number; latSum: number; lngSum: number }
@@ -72,7 +105,6 @@ function computeConcentratedViewState(points: MapPoint[], pitch: number): ViewSt
   const peakLat = peakCell.latSum / peakCell.count;
   const peakLng = peakCell.lngSum / peakCell.count;
 
-  // Refine centroid using points within ~3.5 km (0.035 deg) of the peak cell
   const clusterPoints = points.filter(
     (p) =>
       Math.abs(p.latitude - peakLat) <= 0.035 &&
@@ -112,10 +144,10 @@ function computeConcentratedViewState(points: MapPoint[], pitch: number): ViewSt
   };
 }
 
-export function BatchMap({ points, onSelectLead }: BatchMapProps) {
+export function BatchMap({ points, locationHint, onSelectLead }: BatchMapProps) {
   const [mode, setMode] = useState<'scatter' | 'hex'>('scatter');
   const [viewState, setViewState] = useState<ViewState>(() =>
-    computeConcentratedViewState(points, 0)
+    computeConcentratedViewState(points, 0, locationHint)
   );
   const [hasAutoFitted, setHasAutoFitted] = useState(false);
   const [hoverInfo, setHoverInfo] = useState<{
@@ -125,19 +157,22 @@ export function BatchMap({ points, onSelectLead }: BatchMapProps) {
   } | null>(null);
 
   const boundsKey = useMemo(() => {
-    if (points.length === 0) return 'empty';
+    if (points.length === 0) return `empty:${locationHint ?? ''}`;
     const first = points[0];
     const last = points[points.length - 1];
     return `${points.length}:${first.latitude.toFixed(3)},${first.longitude.toFixed(3)}:${last.latitude.toFixed(3)},${last.longitude.toFixed(3)}`;
-  }, [points]);
+  }, [points, locationHint]);
 
   useEffect(() => {
-    if (points.length === 0) return;
+    if (points.length === 0) {
+      setViewState(computeConcentratedViewState([], mode === 'hex' ? 42 : 0, locationHint));
+      return;
+    }
     if (!hasAutoFitted || points.length <= 30) {
-      setViewState(computeConcentratedViewState(points, mode === 'hex' ? 42 : 0));
+      setViewState(computeConcentratedViewState(points, mode === 'hex' ? 42 : 0, locationHint));
       setHasAutoFitted(true);
     }
-  }, [boundsKey, mode]);
+  }, [boundsKey, mode, locationHint]);
 
   const layers = useMemo(() => {
     if (mode === 'hex') {
@@ -192,12 +227,12 @@ export function BatchMap({ points, onSelectLead }: BatchMapProps) {
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3.5 py-2.5">
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setMode('scatter')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${
               mode === 'scatter'
                 ? 'bg-emerald-600 text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -209,7 +244,7 @@ export function BatchMap({ points, onSelectLead }: BatchMapProps) {
           <button
             type="button"
             onClick={() => setMode('hex')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${
               mode === 'hex'
                 ? 'bg-emerald-600 text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -220,23 +255,23 @@ export function BatchMap({ points, onSelectLead }: BatchMapProps) {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-green-600 inline-block" />
+            <span className="h-2.5 w-2.5 rounded-full bg-green-600 inline-block" />
             <span>UMKM Tanpa Website</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-blue-600 inline-block" />
+            <span className="h-2.5 w-2.5 rounded-full bg-blue-600 inline-block" />
             <span>UMKM Memiliki Website</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-orange-600 inline-block" />
+            <span className="h-2.5 w-2.5 rounded-full bg-orange-600 inline-block" />
             <span>Jaringan / Multi-Cabang</span>
           </span>
         </div>
       </div>
 
-      <div className="relative h-[400px] w-full bg-slate-100">
+      <div className="relative h-[300px] w-full bg-slate-100">
         {points.length === 0 ? (
           <div className="flex h-full items-center justify-center text-sm text-slate-500">
             Belum ada titik koordinat untuk ditampilkan pada peta.
@@ -254,13 +289,13 @@ export function BatchMap({ points, onSelectLead }: BatchMapProps) {
 
         {hoverInfo && mode === 'scatter' && (
           <div
-            className="pointer-events-none absolute z-20 max-w-xs rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-lg"
+            className="pointer-events-none absolute z-20 max-w-xs rounded-lg border border-slate-200 bg-white p-2.5 text-xs shadow-lg"
             style={{ left: hoverInfo.x + 12, top: hoverInfo.y + 12 }}
           >
             <p className="font-semibold text-slate-900">{hoverInfo.point.name}</p>
             <p className="text-slate-600">{hoverInfo.point.business_scale}</p>
             <p className="text-slate-500">Kecamatan: {hoverInfo.point.district}</p>
-            <p className="mt-1 text-slate-700">
+            <p className="mt-0.5 text-slate-700">
               Rating {hoverInfo.point.rating.toFixed(1)} ({hoverInfo.point.reviews_count} ulasan)
             </p>
           </div>

@@ -35,11 +35,11 @@ export function WhitespaceTable({ rows, note }: WhitespaceTableProps) {
       .slice(0, 12);
   }, [rows, sortAsc]);
 
-  const chartHeight = Math.max(240, chartData.length * 38);
+  const chartHeight = Math.max(180, chartData.length * 28);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3.5 py-2.5">
         <div>
           <h3 className="text-sm font-semibold text-slate-900">
             Visualisasi Indeks Whitespace per Kecamatan

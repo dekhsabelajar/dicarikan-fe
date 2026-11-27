@@ -7,7 +7,9 @@ import {
   faClockRotateLeft,
   faLocationDot,
   faMagnifyingGlass,
-  faSpinner
+  faSpinner,
+  faTrash,
+  faTriangleExclamation
 } from '@fortawesome/free-solid-svg-icons';
 import { ApiError, apiFetch } from '../lib/api';
 import type { SearchSessionItem } from '../types/api';
@@ -21,6 +23,10 @@ const STATUS_BADGE: Record<string, string> = {
   cancelled: 'bg-slate-200 text-slate-700'
 };
 
+type DeleteTarget =
+  | { kind: 'all' }
+  | { kind: 'session'; sessionId: string; location: string };
+
 export function DashboardPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -28,6 +34,8 @@ export function DashboardPage() {
   const [locationInput, setLocationInput] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const searchesQuery = useQuery({
     queryKey: ['searches'],
@@ -75,6 +83,22 @@ export function DashboardPage() {
       setFormError(err instanceof ApiError ? err.message : 'Gagal membuat pencarian');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      if (deleteTarget.kind === 'all') {
+        await apiFetch('/api/searches', { method: 'DELETE' });
+      } else {
+        await apiFetch(`/api/searches/${deleteTarget.sessionId}`, { method: 'DELETE' });
+      }
+      await queryClient.invalidateQueries({ queryKey: ['searches'] });
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -126,7 +150,7 @@ export function DashboardPage() {
                 required
                 value={locationInput}
                 onChange={(e) => setLocationInput(e.target.value)}
-                placeholder="Sleman atau Depok, Sleman"
+                placeholder="Jogja, Sleman, atau Depok, Sleman"
                 className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
               />
             </div>
@@ -155,9 +179,22 @@ export function DashboardPage() {
       </section>
 
       <section className="space-y-4">
-        <div className="flex items-center gap-2 text-slate-900">
-          <FontAwesomeIcon icon={faClockRotateLeft} className="text-slate-500" />
-          <h2 className="text-lg font-semibold">Riwayat Pencarian</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-slate-900">
+            <FontAwesomeIcon icon={faClockRotateLeft} className="text-slate-500" />
+            <h2 className="text-lg font-semibold">Riwayat Pencarian</h2>
+          </div>
+
+          {(searchesQuery.data?.length ?? 0) > 0 && (
+            <button
+              type="button"
+              onClick={() => setDeleteTarget({ kind: 'all' })}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+            >
+              <FontAwesomeIcon icon={faTrash} />
+              <span>Hapus Semua Riwayat</span>
+            </button>
+          )}
         </div>
 
         {searchesQuery.isLoading ? (
@@ -187,15 +224,31 @@ export function DashboardPage() {
                       keyword
                     </p>
                   </div>
-                  {session.batches.length > 1 && (
-                    <Link
-                      to={`/sessions/${session.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                  <div className="flex items-center gap-2">
+                    {session.batches.length > 1 && (
+                      <Link
+                        to={`/sessions/${session.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                      >
+                        <span>Buka Gabungan Sesi</span>
+                        <FontAwesomeIcon icon={faArrowRight} />
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDeleteTarget({
+                          kind: 'session',
+                          sessionId: session.id,
+                          location: session.location
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
                     >
-                      <span>Buka Gabungan Sesi</span>
-                      <FontAwesomeIcon icon={faArrowRight} />
-                    </Link>
-                  )}
+                      <FontAwesomeIcon icon={faTrash} />
+                      <span>Hapus</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -227,6 +280,46 @@ export function DashboardPage() {
           </div>
         )}
       </section>
+
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+                <FontAwesomeIcon icon={faTriangleExclamation} />
+              </span>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Konfirmasi Hapus Riwayat</h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  {deleteTarget.kind === 'all'
+                    ? 'Seluruh riwayat sesi dan batch pencarian Anda akan dihapus permanen.'
+                    : `Sesi pencarian "${deleteTarget.location}" beserta seluruh batch dan hasilnya akan dihapus permanen.`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDelete}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                <FontAwesomeIcon icon={faTrash} />
+                <span>{deleting ? 'Menghapus...' : 'Ya, Hapus Permanen'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

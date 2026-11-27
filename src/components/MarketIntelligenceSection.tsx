@@ -36,10 +36,10 @@ export function MarketIntelligenceSection({
   const topDistricts = mi.penetration_by_district.slice(0, 10);
   const topCategories = mi.category_breakdown.slice(0, 8);
   const topCompetitorsChart = mi.top_competitors.slice(0, 10);
-  const competitorChartHeight = Math.max(240, topCompetitorsChart.length * 38);
+  const competitorChartHeight = Math.max(180, topCompetitorsChart.length * 28);
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-4">
       <div className="flex items-center gap-2">
         <FontAwesomeIcon icon={faChartLine} className="text-emerald-600" />
         <div>
@@ -91,15 +91,15 @@ export function MarketIntelligenceSection({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
           <h3 className="text-sm font-semibold text-slate-900">
             Penetrasi Bisnis & Adopsi Website per Kecamatan
           </h3>
-          <p className="text-xs text-slate-500 mb-4">
+          <p className="text-xs text-slate-500 mb-2">
             Membandingkan jumlah kompetitor yang sudah memiliki website vs belum memiliki website.
           </p>
-          <div className="h-72 w-full">
+          <div className="h-52 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={topDistricts}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -125,14 +125,14 @@ export function MarketIntelligenceSection({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
           <h3 className="text-sm font-semibold text-slate-900">
             Distribusi Rating Kompetitor
           </h3>
-          <p className="text-xs text-slate-500 mb-4">
+          <p className="text-xs text-slate-500 mb-2">
             Menunjukkan kualitas layanan kompetitor eksisting di wilayah target.
           </p>
-          <div className="h-72 w-full">
+          <div className="h-52 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={mi.rating_distribution}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
