@@ -41,7 +41,7 @@ export function SessionExplorerPage() {
     district: district || undefined,
     has_phone: hasPhone || undefined,
     page,
-    limit: 50
+    limit: 10
   };
 
   const filterQs = buildFilterQueryString(filterParams);
@@ -55,9 +55,13 @@ export function SessionExplorerPage() {
     },
     refetchInterval: (query) => {
       const batches = query.state.data?.batches ?? [];
-      return batches.some((b) => b.status === 'queued' || b.status === 'running') ? 3000 : false;
+      return batches.some((b) => b.status === 'queued' || b.status === 'running') ? 2000 : false;
     }
   });
+
+  const isSessionRunning = Boolean(
+    sessionQuery.data?.batches.some((b) => b.status === 'queued' || b.status === 'running')
+  );
 
   const businessesQuery = useQuery({
     queryKey: ['session-businesses', sessionId, filterQs],
@@ -70,7 +74,8 @@ export function SessionExplorerPage() {
         ...res.data,
         meta: res.meta as { page: number; limit: number; total: number; total_pages: number }
       };
-    }
+    },
+    refetchInterval: isSessionRunning ? 2500 : false
   });
 
   const mapQuery = useQuery({
@@ -78,7 +83,8 @@ export function SessionExplorerPage() {
     queryFn: async () => {
       const res = await apiFetch<{ points: MapPoint[] }>(`/api/sessions/${sessionId}/map${exportQs}`);
       return res.data.points;
-    }
+    },
+    refetchInterval: isSessionRunning ? 2500 : false
   });
 
   const analyticsQuery = useQuery({
@@ -99,7 +105,8 @@ export function SessionExplorerPage() {
         }>;
       }>(`/api/sessions/${sessionId}/analytics${exportQs}`);
       return res.data.per_batch;
-    }
+    },
+    refetchInterval: isSessionRunning ? 3000 : false
   });
 
   const session = sessionQuery.data;
@@ -322,6 +329,30 @@ export function SessionExplorerPage() {
             </div>
           ))}
         </div>
+
+        {businessesQuery.data && businessesQuery.data.meta.total_pages > 1 && (
+          <div className="border-t border-slate-200 px-4 py-3 flex items-center justify-between text-xs">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 disabled:opacity-50"
+            >
+              Sebelumnya
+            </button>
+            <span>
+              Halaman {businessesQuery.data.meta.page} dari {businessesQuery.data.meta.total_pages}
+            </span>
+            <button
+              type="button"
+              disabled={page >= businessesQuery.data.meta.total_pages}
+              onClick={() => setPage((p) => p + 1)}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 disabled:opacity-50"
+            >
+              Berikutnya
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

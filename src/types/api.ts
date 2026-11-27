@@ -162,6 +162,41 @@ export interface BatchAnalyticsResponse {
       reviews_count: number;
     }>;
   };
+  market_intelligence: {
+    total_reviews_market: number;
+    avg_market_rating: number;
+    digital_gap_pct: number;
+    penetration_by_district: Array<{
+      district: string;
+      total_businesses: number;
+      with_website: number;
+      without_website: number;
+      digital_penetration_pct: number;
+      total_reviews: number;
+      avg_rating: number;
+    }>;
+    category_breakdown: Array<{
+      category: string;
+      count: number;
+      without_website: number;
+      avg_rating: number;
+      avg_reviews: number;
+    }>;
+    rating_distribution: Array<{
+      range: string;
+      count: number;
+    }>;
+    top_competitors: Array<{
+      lead_id: string;
+      name: string;
+      category: string;
+      district: string;
+      rating: number;
+      reviews_count: number;
+      has_custom_website: boolean;
+      business_scale: string;
+    }>;
+  };
 }
 
 export interface LeadDetailResponse {

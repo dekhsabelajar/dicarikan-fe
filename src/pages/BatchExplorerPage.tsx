@@ -16,6 +16,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { BatchMap } from '../components/BatchMap';
 import { BusinessScaleSection } from '../components/BusinessScaleSection';
+import { MarketIntelligenceSection } from '../components/MarketIntelligenceSection';
 import { WhitespaceTable } from '../components/WhitespaceTable';
 import { apiFetch, buildFilterQueryString } from '../lib/api';
 import { CONTACT_STATUS_LABELS } from '../lib/whatsapp';
@@ -49,7 +50,7 @@ export function BatchExplorerPage() {
     has_phone: hasPhone || undefined,
     needs_follow_up: needsFollowUp || undefined,
     page,
-    limit: 50
+    limit: 10
   };
 
   const filterQs = buildFilterQueryString(filterParams);
@@ -67,9 +68,12 @@ export function BatchExplorerPage() {
     },
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      return status === 'queued' || status === 'running' ? 3000 : false;
+      return status === 'queued' || status === 'running' ? 2000 : false;
     }
   });
+
+  const isBatchRunning =
+    statusQuery.data?.status === 'queued' || statusQuery.data?.status === 'running';
 
   const businessesQuery = useQuery({
     queryKey: ['batch-businesses', batchId, filterQs],
@@ -83,10 +87,7 @@ export function BatchExplorerPage() {
         meta: res.meta as { page: number; limit: number; total: number; total_pages: number }
       };
     },
-    refetchInterval: () => {
-      const s = statusQuery.data?.status;
-      return s === 'queued' || s === 'running' ? 5000 : false;
-    }
+    refetchInterval: isBatchRunning ? 2500 : false
   });
 
   const mapQuery = useQuery({
@@ -94,7 +95,8 @@ export function BatchExplorerPage() {
     queryFn: async () => {
       const res = await apiFetch<{ points: MapPoint[] }>(`/api/batches/${batchId}/map${exportQs}`);
       return res.data.points;
-    }
+    },
+    refetchInterval: isBatchRunning ? 2500 : false
   });
 
   const analyticsQuery = useQuery({
@@ -104,7 +106,8 @@ export function BatchExplorerPage() {
         `/api/batches/${batchId}/analytics${exportQs}`
       );
       return res.data;
-    }
+    },
+    refetchInterval: isBatchRunning ? 3000 : false
   });
 
   async function handleResume() {
@@ -355,6 +358,7 @@ export function BatchExplorerPage() {
 
       {analyticsQuery.data && (
         <>
+          <MarketIntelligenceSection batchId={batchId} analytics={analyticsQuery.data} />
           <WhitespaceTable
             rows={analyticsQuery.data.whitespace.rows}
             note={analyticsQuery.data.whitespace.note}

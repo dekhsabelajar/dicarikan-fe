@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import DeckGL from '@deck.gl/react';
 import { ScatterplotLayer } from '@deck.gl/layers';
 import { HexagonLayer } from '@deck.gl/aggregation-layers';
@@ -14,28 +14,79 @@ interface BatchMapProps {
   onSelectLead?: (leadId: string) => void;
 }
 
+interface ViewState {
+  longitude: number;
+  latitude: number;
+  zoom: number;
+  pitch: number;
+  bearing: number;
+}
+
+function computeFitViewState(points: MapPoint[], pitch: number): ViewState {
+  if (points.length === 0) {
+    return { longitude: 106.827, latitude: -6.175, zoom: 11, pitch, bearing: 0 };
+  }
+
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+
+  for (const p of points) {
+    if (p.latitude < minLat) minLat = p.latitude;
+    if (p.latitude > maxLat) maxLat = p.latitude;
+    if (p.longitude < minLng) minLng = p.longitude;
+    if (p.longitude > maxLng) maxLng = p.longitude;
+  }
+
+  const centerLat = (minLat + maxLat) / 2;
+  const centerLng = (minLng + maxLng) / 2;
+  const maxSpan = Math.max(maxLat - minLat, maxLng - minLng, 0.005);
+
+  let zoom = 12;
+  if (maxSpan > 0.5) zoom = 9.5;
+  else if (maxSpan > 0.25) zoom = 10.5;
+  else if (maxSpan > 0.12) zoom = 11.5;
+  else if (maxSpan > 0.05) zoom = 12.5;
+  else if (maxSpan > 0.02) zoom = 13.5;
+  else zoom = 14.5;
+
+  return {
+    longitude: centerLng,
+    latitude: centerLat,
+    zoom,
+    pitch,
+    bearing: 0
+  };
+}
+
 export function BatchMap({ points, onSelectLead }: BatchMapProps) {
   const [mode, setMode] = useState<'scatter' | 'hex'>('scatter');
+  const [viewState, setViewState] = useState<ViewState>(() =>
+    computeFitViewState(points, 0)
+  );
+  const [hasAutoFitted, setHasAutoFitted] = useState(false);
   const [hoverInfo, setHoverInfo] = useState<{
     x: number;
     y: number;
     point: MapPoint;
   } | null>(null);
 
-  const initialViewState = useMemo(() => {
-    if (points.length === 0) {
-      return { longitude: 110.37, latitude: -7.78, zoom: 11, pitch: 0, bearing: 0 };
+  // Auto-fit map to searched region as soon as points arrive or change significantly
+  const boundsKey = useMemo(() => {
+    if (points.length === 0) return 'empty';
+    const first = points[0];
+    const last = points[points.length - 1];
+    return `${points.length}:${first.latitude.toFixed(3)},${first.longitude.toFixed(3)}:${last.latitude.toFixed(3)},${last.longitude.toFixed(3)}`;
+  }, [points]);
+
+  useEffect(() => {
+    if (points.length === 0) return;
+    if (!hasAutoFitted || points.length <= 20) {
+      setViewState(computeFitViewState(points, mode === 'hex' ? 42 : 0));
+      setHasAutoFitted(true);
     }
-    const avgLat = points.reduce((acc, p) => acc + p.latitude, 0) / points.length;
-    const avgLng = points.reduce((acc, p) => acc + p.longitude, 0) / points.length;
-    return {
-      longitude: avgLng,
-      latitude: avgLat,
-      zoom: 12,
-      pitch: mode === 'hex' ? 42 : 0,
-      bearing: 0
-    };
-  }, [points, mode]);
+  }, [boundsKey, mode]);
 
   const layers = useMemo(() => {
     if (mode === 'hex') {
@@ -67,9 +118,9 @@ export function BatchMap({ points, onSelectLead }: BatchMapProps) {
         getPosition: (d) => [d.longitude, d.latitude],
         getRadius: (d) => Math.max(8, Math.sqrt(d.reviews_count + 1) * 4),
         getFillColor: (d) => {
-          if (d.business_scale === 'Jaringan / Multi-Cabang') return [234, 88, 12, 220]; // orange
-          if (d.has_custom_website) return [37, 99, 235, 220]; // blue
-          return [22, 163, 74, 220]; // green
+          if (d.business_scale === 'Jaringan / Multi-Cabang') return [234, 88, 12, 220];
+          if (d.has_custom_website) return [37, 99, 235, 220];
+          return [22, 163, 74, 220];
         },
         getLineColor: [255, 255, 255, 200],
         onHover: (info) => {
@@ -140,7 +191,12 @@ export function BatchMap({ points, onSelectLead }: BatchMapProps) {
             Belum ada titik koordinat untuk ditampilkan pada peta.
           </div>
         ) : (
-          <DeckGL initialViewState={initialViewState} controller layers={layers}>
+          <DeckGL
+            viewState={viewState}
+            onViewStateChange={(evt) => setViewState(evt.viewState as ViewState)}
+            controller
+            layers={layers}
+          >
             <MapGL mapStyle={CARTO_ROAD_STYLE} />
           </DeckGL>
         )}

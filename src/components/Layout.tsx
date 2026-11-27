@@ -5,7 +5,6 @@ import {
   faBars,
   faBookOpen,
   faCompass,
-  faFileContract,
   faGear,
   faRightFromBracket,
   faUser,
@@ -57,10 +56,6 @@ export function Layout({ user, onLoggedOut }: LayoutProps) {
                 <FontAwesomeIcon icon={faGear} />
                 <span>Template WhatsApp</span>
               </NavLink>
-              <NavLink to="/terms" className={navLinkClass}>
-                <FontAwesomeIcon icon={faFileContract} />
-                <span>Syarat & Etika</span>
-              </NavLink>
               <a
                 href="/api/docs"
                 target="_blank"
@@ -111,10 +106,6 @@ export function Layout({ user, onLoggedOut }: LayoutProps) {
             >
               <FontAwesomeIcon icon={faGear} />
               <span>Template WhatsApp</span>
-            </NavLink>
-            <NavLink to="/terms" className={navLinkClass} onClick={() => setMenuOpen(false)}>
-              <FontAwesomeIcon icon={faFileContract} />
-              <span>Syarat & Etika</span>
             </NavLink>
             <a
               href="/api/docs"

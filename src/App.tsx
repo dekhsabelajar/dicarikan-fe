@@ -8,7 +8,6 @@ import { DashboardPage } from './pages/DashboardPage';
 import { LeadDetailPage } from './pages/LeadDetailPage';
 import { SessionExplorerPage } from './pages/SessionExplorerPage';
 import { TemplatesPage } from './pages/TemplatesPage';
-import { TermsPage } from './pages/TermsPage';
 import type { User } from './types/api';
 
 const queryClient = new QueryClient({
@@ -88,7 +87,6 @@ function AppRoutes() {
           <Route path="/batches/:batchId" element={<BatchExplorerPage />} />
           <Route path="/batches/:batchId/leads/:leadId" element={<LeadDetailPage user={user} />} />
           <Route path="/settings/templates" element={<TemplatesPage user={user} />} />
-          <Route path="/terms" element={<TermsPage />} />
         </Route>
       ) : (
         <Route path="*" element={<Navigate to="/login" replace />} />

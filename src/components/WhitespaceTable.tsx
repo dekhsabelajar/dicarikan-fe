@@ -7,6 +7,8 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import type { DistrictWhitespaceRow } from '../types/api';
 
+const PAGE_SIZE = 10;
+
 interface WhitespaceTableProps {
   rows: DistrictWhitespaceRow[];
   note: string | null;
@@ -14,12 +16,17 @@ interface WhitespaceTableProps {
 
 export function WhitespaceTable({ rows, note }: WhitespaceTableProps) {
   const [sortAsc, setSortAsc] = useState(false);
+  const [page, setPage] = useState(1);
 
   const sorted = useMemo(() => {
     return [...rows].sort((a, b) =>
       sortAsc ? a.whitespaceScore - b.whitespaceScore : b.whitespaceScore - a.whitespaceScore
     );
   }, [rows, sortAsc]);
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const badgeClass = (category: DistrictWhitespaceRow['category']) => {
     if (category === 'Peluang Tinggi (Whitespace)') {
@@ -44,7 +51,10 @@ export function WhitespaceTable({ rows, note }: WhitespaceTableProps) {
         </div>
         <button
           type="button"
-          onClick={() => setSortAsc((prev) => !prev)}
+          onClick={() => {
+            setSortAsc((prev) => !prev);
+            setPage(1);
+          }}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
         >
           <FontAwesomeIcon icon={faArrowDownWideShort} />
@@ -59,7 +69,7 @@ export function WhitespaceTable({ rows, note }: WhitespaceTableProps) {
         </div>
       )}
 
-      {sorted.length === 0 ? (
+      {paginated.length === 0 ? (
         <div className="p-6 text-center text-sm text-slate-500">
           Belum ada data kecamatan untuk dianalisis.
         </div>
@@ -78,7 +88,7 @@ export function WhitespaceTable({ rows, note }: WhitespaceTableProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {sorted.map((row) => (
+                {paginated.map((row) => (
                   <tr key={row.district} className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium text-slate-900">
                       <div className="flex items-center gap-2">
@@ -116,7 +126,7 @@ export function WhitespaceTable({ rows, note }: WhitespaceTableProps) {
           </div>
 
           <div className="md:hidden divide-y divide-slate-100">
-            {sorted.map((row) => (
+            {paginated.map((row) => (
               <div key={row.district} className="p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-900">{row.district}</span>
@@ -145,6 +155,30 @@ export function WhitespaceTable({ rows, note }: WhitespaceTableProps) {
               </div>
             ))}
           </div>
+
+          {totalPages > 1 && (
+            <div className="border-t border-slate-200 px-4 py-3 flex items-center justify-between text-xs">
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 disabled:opacity-50"
+              >
+                Sebelumnya
+              </button>
+              <span className="text-slate-600">
+                Halaman {currentPage} dari {totalPages} ({sorted.length} kecamatan)
+              </span>
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 disabled:opacity-50"
+              >
+                Berikutnya
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>
