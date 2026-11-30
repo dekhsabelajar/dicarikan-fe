@@ -85,7 +85,7 @@ function AppRoutes() {
         >
           <Route path="/" element={<DashboardPage />} />
           <Route path="/sessions/:sessionId" element={<SessionExplorerPage />} />
-          <Route path="/batches/:batchId" element={<BatchExplorerPage />} />
+          <Route path="/batches/:batchId" element={<BatchExplorerPage user={user} />} />
           <Route path="/batches/:batchId/leads/:leadId" element={<LeadDetailPage user={user} />} />
           <Route path="/settings/templates" element={<TemplatesPage user={user} />} />
           <Route path="/profile" element={<ProfilePage user={user} />} />

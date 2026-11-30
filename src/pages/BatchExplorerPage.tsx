@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
 import {
   faArrowLeft,
   faArrowUpRightFromSquare,
+  faCheck,
   faDownload,
   faGlobe,
   faMagnifyingGlass,
@@ -19,15 +21,27 @@ import { BusinessScaleSection } from '../components/BusinessScaleSection';
 import { MarketIntelligenceSection } from '../components/MarketIntelligenceSection';
 import { WhitespaceTable } from '../components/WhitespaceTable';
 import { apiFetch, buildFilterQueryString } from '../lib/api';
-import { CONTACT_STATUS_LABELS } from '../lib/whatsapp';
+import {
+  buildWhatsAppUrl,
+  CONTACT_STATUS_LABELS,
+  getContactStatusBadgeClass,
+  interpolateWhatsAppTemplate
+} from '../lib/whatsapp';
 import type {
   BatchAnalyticsResponse,
   BatchStatusResponse,
   BusinessItem,
-  MapPoint
+  ContactStatus,
+  MapPoint,
+  TemplatesResponse,
+  User
 } from '../types/api';
 
-export function BatchExplorerPage() {
+interface BatchExplorerPageProps {
+  user?: User | null;
+}
+
+export function BatchExplorerPage({ user }: BatchExplorerPageProps) {
   const { batchId = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -109,6 +123,99 @@ export function BatchExplorerPage() {
     },
     refetchInterval: isBatchRunning ? 3000 : false
   });
+
+  const templatesQuery = useQuery({
+    queryKey: ['templates'],
+    queryFn: async () => {
+      const res = await apiFetch<TemplatesResponse>('/api/templates');
+      return res.data;
+    }
+  });
+
+  const [outreachMap, setOutreachMap] = useState<
+    Record<string, Set<'intro' | 'reminder_1' | 'reminder_2'>>
+  >({});
+
+  function isLeadOutreachDone(
+    leadId: string,
+    kind: 'intro' | 'reminder_1' | 'reminder_2',
+    status: ContactStatus
+  ): boolean {
+    const fromState = outreachMap[leadId];
+    if (fromState && fromState.has(kind)) return true;
+
+    if (kind === 'intro' && status !== 'Belum_Dihubungi') return true;
+    if (
+      kind === 'reminder_1' &&
+      (status === 'Reminder_1_Terkirim' || status === 'Reminder_2_Terkirim')
+    )
+      return true;
+    if (kind === 'reminder_2' && status === 'Reminder_2_Terkirim') return true;
+
+    try {
+      const stored = localStorage.getItem(`dicarikan_outreach_${leadId}`);
+      if (stored) {
+        const parsed = JSON.parse(stored) as string[];
+        if (parsed.includes(kind)) return true;
+      }
+    } catch {
+      // ignore JSON parse error
+    }
+
+    return false;
+  }
+
+  async function handleTableOutreach(
+    item: BusinessItem,
+    kind: 'intro' | 'reminder_1' | 'reminder_2'
+  ) {
+    if (!templatesQuery.data) return;
+    const b = item.business;
+    if (!b.phone_e164 || !b.phone_is_mobile || item.lead.do_not_contact) return;
+
+    const templateBody = templatesQuery.data.templates[kind];
+    const message = interpolateWhatsAppTemplate(templateBody, {
+      nama_usaha: b.name,
+      kecamatan: b.district,
+      kategori: b.category,
+      wilayah: b.city,
+      nama_pengguna: user?.name ?? 'Tim Dicarikan'
+    });
+
+    window.open(buildWhatsAppUrl(b.phone_e164, message), '_blank', 'noopener,noreferrer');
+
+    setOutreachMap((prev) => {
+      const currentSet = new Set(prev[item.lead.id] || []);
+      currentSet.add(kind);
+      try {
+        localStorage.setItem(
+          `dicarikan_outreach_${item.lead.id}`,
+          JSON.stringify(Array.from(currentSet))
+        );
+      } catch {
+        // ignore
+      }
+      return { ...prev, [item.lead.id]: currentSet };
+    });
+
+    const newStatus: ContactStatus =
+      kind === 'intro'
+        ? 'Pesan_Perkenalan_Terkirim'
+        : kind === 'reminder_1'
+        ? 'Reminder_1_Terkirim'
+        : 'Reminder_2_Terkirim';
+
+    try {
+      await apiFetch(`/api/leads/${item.lead.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ contact_status: newStatus })
+      });
+      await queryClient.invalidateQueries({ queryKey: ['batch-businesses'] });
+      await queryClient.invalidateQueries({ queryKey: ['batch-analytics'] });
+    } catch {
+      // ignore
+    }
+  }
 
   async function handleResume() {
     await apiFetch(`/api/batches/${batchId}/resume`, { method: 'POST' });
@@ -391,6 +498,7 @@ export function BatchExplorerPage() {
                 <th className="px-4 py-3">Website</th>
                 <th className="px-4 py-3">Kecamatan</th>
                 <th className="px-4 py-3">Status Kontak</th>
+                <th className="px-4 py-3">Outreach WhatsApp</th>
                 <th className="px-4 py-3">Maps</th>
               </tr>
             </thead>
@@ -438,9 +546,72 @@ export function BatchExplorerPage() {
                     <p className="text-slate-400">{item.business.city}</p>
                   </td>
                   <td className="px-4 py-3 text-xs">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                    <span
+                      className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap shadow-2xs ${getContactStatusBadgeClass(
+                        item.lead.contact_status
+                      )}`}
+                    >
                       {CONTACT_STATUS_LABELS[item.lead.contact_status] ?? item.lead.contact_status}
                     </span>
+                  </td>
+                  <td className="px-4 py-3 text-xs" onClick={(e) => e.stopPropagation()}>
+                    {item.lead.do_not_contact ? (
+                      <span className="rounded bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 border border-rose-200">
+                        Jangan Hubungi (DNC)
+                      </span>
+                    ) : !item.business.phone_e164 ? (
+                      <span className="text-slate-400 text-xs italic">Tanpa No HP</span>
+                    ) : !item.business.phone_is_mobile ? (
+                      <span className="text-slate-400 text-xs italic">Bukan Seluler</span>
+                    ) : (
+                      <div className="flex items-center gap-1.5 flex-nowrap">
+                        {(['intro', 'reminder_1', 'reminder_2'] as const).map((kind) => {
+                          const isDone = isLeadOutreachDone(
+                            item.lead.id,
+                            kind,
+                            item.lead.contact_status
+                          );
+                          return (
+                            <button
+                              key={kind}
+                              type="button"
+                              onClick={() => handleTableOutreach(item, kind)}
+                              title={
+                                isDone
+                                  ? `${
+                                      kind === 'intro'
+                                        ? 'Perkenalan'
+                                        : kind === 'reminder_1'
+                                        ? 'Reminder 1'
+                                        : 'Reminder 2'
+                                    } sudah dilakukan (klik untuk kirim ulang)`
+                                  : `Kirim ${
+                                      kind === 'intro'
+                                        ? 'Pesan Perkenalan'
+                                        : kind === 'reminder_1'
+                                        ? 'Reminder 1'
+                                        : 'Reminder 2'
+                                    } via WhatsApp`
+                              }
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-all shadow-xs ${
+                                isDone
+                                  ? 'bg-slate-800 text-emerald-300 border border-slate-700 hover:bg-slate-900 ring-1 ring-emerald-500/30'
+                                  : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                              }`}
+                            >
+                              <FontAwesomeIcon
+                                icon={isDone ? faCheck : faWhatsapp}
+                                className={isDone ? 'text-emerald-400 font-bold' : 'text-xs'}
+                              />
+                              <span>
+                                {kind === 'intro' ? 'Intro' : kind === 'reminder_1' ? 'R1' : 'R2'}
+                                {isDone ? ' (Sudah)' : ''}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-xs" onClick={(e) => e.stopPropagation()}>
                     <a
@@ -464,7 +635,7 @@ export function BatchExplorerPage() {
             <div
               key={item.batch_lead_id}
               onClick={() => navigate(`/batches/${batchId}/leads/${item.lead.id}`)}
-              className="p-4 space-y-2 hover:bg-slate-50"
+              className="p-4 space-y-2.5 hover:bg-slate-50"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -479,15 +650,50 @@ export function BatchExplorerPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="rounded bg-slate-100 px-2 py-0.5">{item.business_scale}</span>
-                <span className="rounded bg-emerald-50 text-emerald-700 px-2 py-0.5">
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${getContactStatusBadgeClass(
+                    item.lead.contact_status
+                  )}`}
+                >
                   {CONTACT_STATUS_LABELS[item.lead.contact_status] ?? item.lead.contact_status}
                 </span>
               </div>
               {item.business.phone_e164 && (
-                <p className="text-xs text-slate-600 inline-flex items-center gap-1.5">
-                  <FontAwesomeIcon icon={faPhone} />
-                  <span>{item.business.phone_e164}</span>
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                  <p className="text-xs text-slate-600 inline-flex items-center gap-1.5">
+                    <FontAwesomeIcon icon={faPhone} />
+                    <span>{item.business.phone_e164}</span>
+                  </p>
+                  {!item.lead.do_not_contact && item.business.phone_is_mobile && (
+                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      {(['intro', 'reminder_1', 'reminder_2'] as const).map((kind) => {
+                        const isDone = isLeadOutreachDone(
+                          item.lead.id,
+                          kind,
+                          item.lead.contact_status
+                        );
+                        return (
+                          <button
+                            key={kind}
+                            type="button"
+                            onClick={() => handleTableOutreach(item, kind)}
+                            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-semibold transition-all ${
+                              isDone
+                                ? 'bg-slate-800 text-emerald-300 border border-slate-700'
+                                : 'bg-emerald-600 text-white'
+                            }`}
+                          >
+                            <FontAwesomeIcon icon={isDone ? faCheck : faWhatsapp} />
+                            <span>
+                              {kind === 'intro' ? 'Intro' : kind === 'reminder_1' ? 'R1' : 'R2'}
+                              {isDone ? ' (Sudah)' : ''}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           ))}
