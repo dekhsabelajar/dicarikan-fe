@@ -196,9 +196,6 @@ export function DashboardPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="border-b border-slate-100 pb-4">
           <h1 className="text-xl font-bold text-slate-900">Pencarian Lead Baru</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Sistem ekstraksi data bisnis dan analisis pasar lokal dari Google Maps dengan pemetaan kecamatan terstruktur.
-          </p>
         </div>
 
         {formError && (
@@ -216,9 +213,6 @@ export function DashboardPage() {
                 <label className="block text-sm font-semibold text-slate-800">
                   Pilih Kata Kunci / Niche (Maks. 10)
                 </label>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Gunakan kata kunci spesifik (contoh: <span className="font-semibold text-emerald-700">Gym &amp; Fitness</span> bukan hanya &ldquo;gym&rdquo;) agar hasil tidak tercampur dengan toko perlengkapan olahraga, stadion, atau klinik.
-                </p>
               </div>
 
               {/* Selected keywords badges */}
@@ -327,9 +321,6 @@ export function DashboardPage() {
                 <label className="block text-sm font-semibold text-slate-800">
                   Tag Lokasi / Kota
                 </label>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Pilih kota atau kabupaten resmi (contoh: <span className="font-semibold text-emerald-700">Yogyakarta</span>, <span className="font-semibold text-emerald-700">Sleman</span>, <span className="font-semibold text-emerald-700">Klaten</span>) agar sistem membagi pencarian per kecamatan secara presisi.
-                </p>
               </div>
 
               {/* Selected locations badges */}
@@ -407,7 +398,7 @@ export function DashboardPage() {
 
           {/* Action Row: Checkboxes & Submit Button */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
-            <div className="space-y-1">
+            <div>
               <label className="inline-flex items-center gap-2 text-sm text-slate-800 font-medium cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -417,11 +408,6 @@ export function DashboardPage() {
                 />
                 <span>Ambil No. HP &amp; Website (Detail Paralel)</span>
               </label>
-              <p className="text-xs text-slate-500 pl-6">
-                {fetchDetails
-                  ? 'Mengunjungi halaman detail tiap bisnis secara paralel untuk mengambil No. HP & Website yang tidak tampil di list utama.'
-                  : 'Mode Cepat aktif (hanya mengambil data list utama tanpa No. HP & Website, proses jauh lebih singkat).'}
-              </p>
             </div>
 
             <button
