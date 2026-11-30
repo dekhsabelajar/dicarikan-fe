@@ -47,6 +47,7 @@ export function BatchExplorerPage({ user }: BatchExplorerPageProps) {
   const queryClient = useQueryClient();
 
   const [q, setQ] = useState('');
+  const [category, setCategory] = useState('');
   const [city, setCity] = useState('');
   const [district, setDistrict] = useState('');
   const [scale, setScale] = useState('');
@@ -57,6 +58,7 @@ export function BatchExplorerPage({ user }: BatchExplorerPageProps) {
 
   const filterParams = {
     q: q || undefined,
+    category: category || undefined,
     city: city || undefined,
     district: district || undefined,
     scale: scale || undefined,
@@ -94,7 +96,7 @@ export function BatchExplorerPage({ user }: BatchExplorerPageProps) {
     queryFn: async () => {
       const res = await apiFetch<{
         items: BusinessItem[];
-        filters: { cities: string[]; districts: string[] };
+        filters: { cities: string[]; districts: string[]; categories?: string[] };
       }>(`/api/batches/${batchId}/businesses${filterQs}`);
       return {
         ...res.data,
@@ -371,6 +373,22 @@ export function BatchExplorerPage({ user }: BatchExplorerPageProps) {
               className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm"
             />
           </div>
+
+          <select
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          >
+            <option value="">Semua Kategori</option>
+            {businessesQuery.data?.filters.categories?.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
 
           <select
             value={city}
