@@ -4,11 +4,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faArrowRight,
-  faCheck,
   faClockRotateLeft,
   faLocationDot,
   faMagnifyingGlass,
-  faPlus,
   faSpinner,
   faTrash,
   faTriangleExclamation,
@@ -19,8 +17,6 @@ import type { SearchSessionItem } from '../types/api';
 import {
   DEFAULT_KEYWORDS,
   DEFAULT_LOCATIONS,
-  POPULAR_KEYWORDS,
-  POPULAR_LOCATIONS,
   VAGUE_KEYWORD_RECOMMENDATIONS
 } from '../data/searchPresets';
 
@@ -274,37 +270,6 @@ export function DashboardPage() {
                 </select>
               </div>
 
-              {/* Popular quick chips */}
-              <div className="space-y-1">
-                <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
-                  Paling sering dicari:
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {POPULAR_KEYWORDS.map((kw) => {
-                    const isSelected = selectedKeywords.includes(kw);
-                    return (
-                      <button
-                        key={kw}
-                        type="button"
-                        onClick={() => (isSelected ? handleRemoveKeyword(kw) : handleAddKeyword(kw))}
-                        className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
-                          isSelected
-                            ? 'bg-emerald-600 text-white font-medium'
-                            : 'bg-white border border-slate-300 text-slate-700 hover:border-emerald-500 hover:text-emerald-700'
-                        }`}
-                      >
-                        {isSelected ? (
-                          <FontAwesomeIcon icon={faCheck} className="mr-1 text-[10px]" />
-                        ) : (
-                          <FontAwesomeIcon icon={faPlus} className="mr-1 text-[10px]" />
-                        )}
-                        {kw}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               {/* Custom keywords input */}
               <div className="pt-2 border-t border-slate-200">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -414,37 +379,6 @@ export function DashboardPage() {
                     </option>
                   ))}
                 </select>
-              </div>
-
-              {/* Popular quick chips */}
-              <div className="space-y-1">
-                <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
-                  Kota target populer:
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {POPULAR_LOCATIONS.map((loc) => {
-                    const isSelected = selectedLocations.includes(loc);
-                    return (
-                      <button
-                        key={loc}
-                        type="button"
-                        onClick={() => (isSelected ? handleRemoveLocation(loc) : handleAddLocation(loc))}
-                        className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
-                          isSelected
-                            ? 'bg-blue-600 text-white font-medium'
-                            : 'bg-white border border-slate-300 text-slate-700 hover:border-blue-500 hover:text-blue-700'
-                        }`}
-                      >
-                        {isSelected ? (
-                          <FontAwesomeIcon icon={faCheck} className="mr-1 text-[10px]" />
-                        ) : (
-                          <FontAwesomeIcon icon={faPlus} className="mr-1 text-[10px]" />
-                        )}
-                        {loc}
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* Custom location input */}
