@@ -7,6 +7,7 @@ import {
   faArrowLeft,
   faArrowUpRightFromSquare,
   faBan,
+  faCheck,
   faClock,
   faFloppyDisk,
   faGlobe,
@@ -65,26 +66,68 @@ export function LeadDetailPage({ user }: LeadDetailPageProps) {
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [pendingSentPrompt, setPendingSentPrompt] = useState<ContactStatus | null>(null);
+  const [sentKinds, setSentKinds] = useState<Set<'intro' | 'reminder_1' | 'reminder_2'>>(new Set());
 
   useEffect(() => {
     if (!leadQuery.data) return;
-    setContactStatus(leadQuery.data.contact_status);
-    setReactionLabel(leadQuery.data.reaction_label);
-    setNotes(leadQuery.data.notes ?? '');
-    setDoNotContact(leadQuery.data.do_not_contact);
-    setFollowUpAt(
-      leadQuery.data.follow_up_at ? leadQuery.data.follow_up_at.slice(0, 10) : ''
-    );
-  }, [leadQuery.data]);
+    const l = leadQuery.data;
+    setContactStatus(l.contact_status);
+    setReactionLabel(l.reaction_label);
+    setNotes(l.notes ?? '');
+    setDoNotContact(l.do_not_contact);
+    setFollowUpAt(l.follow_up_at ? l.follow_up_at.slice(0, 10) : '');
+
+    const initial = new Set<'intro' | 'reminder_1' | 'reminder_2'>();
+
+    // Load from local storage for instant feedback persistence per lead
+    try {
+      const stored = localStorage.getItem(`dicarikan_outreach_${leadId}`);
+      if (stored) {
+        const parsed = JSON.parse(stored) as string[];
+        parsed.forEach((k) => {
+          if (k === 'intro' || k === 'reminder_1' || k === 'reminder_2') {
+            initial.add(k);
+          }
+        });
+      }
+    } catch {
+      // ignore JSON parse error
+    }
+
+    // Correlate with current CRM contact status
+    const status = l.contact_status;
+    if (status === 'Pesan_Perkenalan_Terkirim') {
+      initial.add('intro');
+    } else if (status === 'Reminder_1_Terkirim') {
+      initial.add('intro');
+      initial.add('reminder_1');
+    } else if (status === 'Reminder_2_Terkirim') {
+      initial.add('intro');
+      initial.add('reminder_1');
+      initial.add('reminder_2');
+    }
+
+    // Correlate with lead activity event history
+    if (Array.isArray(l.events)) {
+      for (const ev of l.events) {
+        if (ev.new_value === 'Pesan_Perkenalan_Terkirim') initial.add('intro');
+        if (ev.new_value === 'Reminder_1_Terkirim') initial.add('reminder_1');
+        if (ev.new_value === 'Reminder_2_Terkirim') initial.add('reminder_2');
+      }
+    }
+
+    setSentKinds(initial);
+  }, [leadQuery.data, leadId]);
 
   async function saveChanges(overrides?: Partial<{ contact_status: ContactStatus }>) {
     setSaving(true);
     setSaveMessage(null);
+    const targetStatus = overrides?.contact_status ?? contactStatus;
     try {
       await apiFetch(`/api/leads/${leadId}`, {
         method: 'PATCH',
         body: JSON.stringify({
-          contact_status: overrides?.contact_status ?? contactStatus,
+          contact_status: targetStatus,
           reaction_label: reactionLabel,
           notes: notes || null,
           do_not_contact: doNotContact,
@@ -93,6 +136,36 @@ export function LeadDetailPage({ user }: LeadDetailPageProps) {
       });
       setPendingSentPrompt(null);
       setSaveMessage('Perubahan CRM berhasil disimpan.');
+
+      if (targetStatus === 'Belum_Dihubungi') {
+        try {
+          localStorage.removeItem(`dicarikan_outreach_${leadId}`);
+        } catch {
+          // ignore
+        }
+        setSentKinds(new Set());
+      } else {
+        setSentKinds((prev) => {
+          const next = new Set(prev);
+          if (targetStatus === 'Pesan_Perkenalan_Terkirim') next.add('intro');
+          if (targetStatus === 'Reminder_1_Terkirim') {
+            next.add('intro');
+            next.add('reminder_1');
+          }
+          if (targetStatus === 'Reminder_2_Terkirim') {
+            next.add('intro');
+            next.add('reminder_1');
+            next.add('reminder_2');
+          }
+          try {
+            localStorage.setItem(`dicarikan_outreach_${leadId}`, JSON.stringify(Array.from(next)));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      }
+
       await queryClient.invalidateQueries({ queryKey: ['lead-detail', leadId] });
     } finally {
       setSaving(false);
@@ -114,6 +187,18 @@ export function LeadDetailPage({ user }: LeadDetailPageProps) {
     });
 
     window.open(buildWhatsAppUrl(b.phone_e164, message), '_blank', 'noopener,noreferrer');
+
+    setSentKinds((prev) => {
+      const next = new Set(prev);
+      next.add(kind);
+      try {
+        localStorage.setItem(`dicarikan_outreach_${leadId}`, JSON.stringify(Array.from(next)));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+
     setPendingSentPrompt(TEMPLATE_TO_STATUS[kind]);
   }
 
@@ -227,24 +312,40 @@ export function LeadDetailPage({ user }: LeadDetailPageProps) {
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {(['intro', 'reminder_1', 'reminder_2'] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  disabled={Boolean(waDisabledReason)}
-                  onClick={() => handleOpenWhatsApp(kind)}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500"
-                >
-                  <FontAwesomeIcon icon={faWhatsapp} />
-                  <span>
-                    {kind === 'intro'
-                      ? 'Pesan Perkenalan'
-                      : kind === 'reminder_1'
-                      ? 'Reminder 1'
-                      : 'Reminder 2'}
-                  </span>
-                </button>
-              ))}
+              {(['intro', 'reminder_1', 'reminder_2'] as const).map((kind) => {
+                const isDone = sentKinds.has(kind);
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    disabled={Boolean(waDisabledReason)}
+                    onClick={() => handleOpenWhatsApp(kind)}
+                    title={
+                      isDone
+                        ? 'Pesan ini sudah pernah dilakukan (klik untuk kirim ulang)'
+                        : 'Kirim pesan via WhatsApp'
+                    }
+                    className={`inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2.5 text-xs font-semibold shadow-sm transition-all disabled:bg-slate-200 disabled:text-slate-500 disabled:border-transparent ${
+                      isDone
+                        ? 'bg-slate-800 text-emerald-300 border border-slate-700 hover:bg-slate-900 ring-2 ring-emerald-500/30'
+                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    }`}
+                  >
+                    <FontAwesomeIcon
+                      icon={isDone ? faCheck : faWhatsapp}
+                      className={isDone ? 'text-emerald-400 font-bold' : 'text-sm'}
+                    />
+                    <span>
+                      {kind === 'intro'
+                        ? 'Pesan Perkenalan'
+                        : kind === 'reminder_1'
+                        ? 'Reminder 1'
+                        : 'Reminder 2'}
+                      {isDone ? ' (Sudah)' : ''}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             {pendingSentPrompt && (
