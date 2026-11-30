@@ -41,9 +41,11 @@ export function Layout({ user, onLoggedOut }: LayoutProps) {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-6">
             <Link to="/" className="flex items-center gap-2.5 text-slate-900 font-bold text-lg">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white">
-                <FontAwesomeIcon icon={faCompass} />
-              </span>
+              <img
+                src="/logo.png"
+                alt="dicarikan logo"
+                className="h-9 w-9 object-contain rounded-lg"
+              />
               <span>dicarikan</span>
             </Link>
 

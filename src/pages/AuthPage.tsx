@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCompass, faEnvelope, faLock, faUser } from '@fortawesome/free-solid-svg-icons';
+import { faEnvelope, faLock, faUser } from '@fortawesome/free-solid-svg-icons';
 import { ApiError, apiFetch } from '../lib/api';
 import type { User } from '../types/api';
 
@@ -47,9 +47,11 @@ export function AuthPage({ mode, onAuthenticated }: AuthPageProps) {
     <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white">
-            <FontAwesomeIcon icon={faCompass} />
-          </span>
+          <img
+            src="/logo.png"
+            alt="dicarikan logo"
+            className="h-11 w-11 object-contain rounded-xl"
+          />
           <div>
             <h1 className="text-xl font-bold text-slate-900">dicarikan</h1>
             <p className="text-xs text-slate-500">
